@@ -51,4 +51,12 @@ if ($method === 'POST' && $path === '/api/auth/login') {
     AuthController::login();
 }
 
+if ($method === 'POST' && $path === '/api/auth/refresh') {
+    AuthController::refresh();
+}
+
+if ($method === 'POST' && $path === '/api/auth/logout') {
+    AuthController::logout();
+}
+
 Response::error('Endpoint tidak ditemukan', 404);

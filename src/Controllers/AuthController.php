@@ -7,6 +7,7 @@ namespace SiteLog\Controllers;
 use SiteLog\Helpers\JwtHelper;
 use SiteLog\Helpers\Response;
 use SiteLog\Middleware\AuthMiddleware;
+use Throwable;
 
 class AuthController
 {
@@ -163,5 +164,72 @@ class AuthController
                 'specialization' => (string) $user['specialization'],
             ],
         ], 'Login berhasil', 200);
+    }
+
+    public static function refresh(): void
+    {
+        $input = self::getJsonInput();
+        $refreshToken = isset($input['refresh_token']) && is_string($input['refresh_token'])
+            ? trim($input['refresh_token'])
+            : '';
+
+        if ($refreshToken === '') {
+            Response::error('Refresh token wajib diisi', 401);
+        }
+
+        try {
+            $payload = JwtHelper::decodeToken($refreshToken);
+        } catch (Throwable $e) {
+            Response::error('Refresh token tidak valid atau sudah kedaluwarsa', 401);
+        }
+
+        if (($payload['type'] ?? '') !== 'refresh' || empty($payload['sub'])) {
+            Response::error('Refresh token tidak valid', 401);
+        }
+
+        $userId = (int) $payload['sub'];
+        $pdo = getDbConnection();
+        $stmt = $pdo->prepare(
+            'SELECT id, name, email, role, specialization, refresh_token
+             FROM Users
+             WHERE id = :id
+             LIMIT 1'
+        );
+        $stmt->execute(['id' => $userId]);
+        $user = $stmt->fetch();
+
+        $storedHash = $user ? (string) ($user['refresh_token'] ?? '') : '';
+        $incomingHash = JwtHelper::hashRefreshToken($refreshToken);
+
+        if (!$user || $storedHash === '' || !hash_equals($storedHash, $incomingHash)) {
+            Response::error('Refresh token tidak valid atau sesi telah berakhir', 401);
+        }
+
+        $newAccessToken = JwtHelper::generateAccessToken($user);
+        $newRefreshToken = JwtHelper::generateRefreshToken($userId);
+        $newRefreshHash = JwtHelper::hashRefreshToken($newRefreshToken);
+
+        $updateStmt = $pdo->prepare('UPDATE Users SET refresh_token = :refresh_token WHERE id = :id');
+        $updateStmt->execute([
+            'refresh_token' => $newRefreshHash,
+            'id' => $userId,
+        ]);
+
+        Response::success([
+            'access_token' => $newAccessToken,
+            'refresh_token' => $newRefreshToken,
+            'expires_in' => JwtHelper::ACCESS_TOKEN_TTL,
+        ], 'Token berhasil diperbarui', 200);
+    }
+
+    public static function logout(): void
+    {
+        $authUser = AuthMiddleware::authenticate();
+
+        $pdo = getDbConnection();
+        $stmt = $pdo->prepare('UPDATE Users SET refresh_token = NULL WHERE id = :id');
+        $stmt->execute(['id' => $authUser['id']]);
+
+        Response::success(null, 'Logout berhasil', 200);
     }
 }
