@@ -23,16 +23,16 @@ Backend REST API untuk aplikasi Android **SiteLog** (Manajemen Progres dan Dokum
 
 ## Progress Mingguan (Pertemuan 9 - 16)
 
-### Pertemuan 9 - 13 (Perancangan & SRS)
+### Pertemuan 9 - 12 (Perancangan & SRS)
 - Analisis kebutuhan sistem SiteLog, perancangan ERD dan skema fisik 4 tabel MySQL InnoDB (`Users`, `Projects`, `ProjectTasks`, `Documentations`), spesifikasi 20 endpoint REST API, aturan bisnis (`BR-1` s.d. `BR-5`), serta rancangan autentikasi JWT + RBAC pada dokumen SRS.
 
-### Pertemuan 14 (14 Desember 2026)
+### Pertemuan 13 (14 Desember 2026)
 - **Setup Kerangka API & Konfigurasi** (`09127d9`, `5e11944`): Inisialisasi struktur backend PHP, konfigurasi `composer.json` (`firebase/php-jwt`), loader `.env`, helper respons JSON seragam (`Response.php`), endpoint `/api/health`, serta `.gitignore` untuk repo API.
 - **Skema Database MySQL & Seeding** (`84e7937`, `8996923`, `a5c2795`): Pembuatan 4 tabel relasional InnoDB (`Users`, `Projects`, `ProjectTasks`, `Documentations`), skrip seeding akun uji (1 Supervisor, 3 Crew, 1 proyek contoh, 3 task lintas kategori), serta koneksi PDO MySQL yang dicek langsung pada `/api/health`.
 - **Autentikasi JWT & Middleware RBAC** (`f52ed3d`, `68c1ad2`, `786b5a7`, `5e2fd12`): Implementasi `JwtHelper` (Access Token 15 menit dan Refresh Token 7 hari), `AuthMiddleware` (verifikasi Bearer 401 dan penegakan peran 403), serta 4 endpoint AUTH (`/api/auth/register`, `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout`) dengan bcrypt dan aturan single-session.
 - **Backend CRUDS Proyek, WBS, Crew & PIC** (`f9610c9`, `e18a448`, `f1275e7`, `c68cc8a`, `91a8922`, `23f6f17`): Implementasi `ProgressService` (`BR-3` dan `BR-4`), `ProjectController` (CRUDS proyek, filter peran Crew, validasi tanggal, `total_tasks_count`/`completed_tasks_count`, cascade delete), `TaskController` (CRUDS WBS, filter kategori, edit PIC opsional, status `Pending`/`In Progress` Crew, konsistensi 403), `CrewController` (daftar Crew + `active_task_count`, ubah spesialisasi, penugasan/pencopotan PIC), serta global exception handler JSON 500 di `public/index.php`.
 
-### Pertemuan 15 - 16 (Target Berikutnya)
+### Pertemuan 14 - 16 (Target Berikutnya)
 - Implementasi Gate 4 (upload dokumentasi foto multipart UUID, verifikasi mutu Approve/Reject + rollback `BR-3`/`BR-4`, dan rekap laporan proyek) serta pengujian integrasi penuh bersama aplikasi Android `0128_SiteLog`.
 
 ## Cara Menjalankan Lokal (XAMPP)
