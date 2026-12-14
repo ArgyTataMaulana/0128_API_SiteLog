@@ -1,0 +1,6 @@
+.env
+vendor/
+uploads/*
+!uploads/.gitkeep
+composer.phar
+.DS_Store
