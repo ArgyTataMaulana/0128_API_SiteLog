@@ -324,4 +324,189 @@ class DocumentationController
         readfile($fullPath);
         exit;
     }
+
+    public static function indexByTask(int $taskId): void
+    {
+        $authUser = AuthMiddleware::authenticate();
+        $pdo = getDbConnection();
+
+        $taskStmt = $pdo->prepare('SELECT id, assignee_id FROM ProjectTasks WHERE id = :id LIMIT 1');
+        $taskStmt->execute(['id' => $taskId]);
+        $task = $taskStmt->fetch();
+
+        if (!$task) {
+            Response::error('Task tidak ditemukan', 404);
+        }
+
+        if ($authUser['role'] === 'CREW' && (int) ($task['assignee_id'] ?? 0) !== $authUser['id']) {
+            Response::error('Anda tidak memiliki akses ke galeri task ini', 403);
+        }
+
+        $search = trim((string) ($_GET['search'] ?? ''));
+        $status = trim((string) ($_GET['status'] ?? ''));
+        $incidentRaw = trim((string) ($_GET['incident'] ?? ''));
+
+        if ($status !== '' && !in_array($status, self::VALID_REVIEW_STATUSES, true)) {
+            Response::error('Validasi gagal', 422, [
+                'status' => 'Status verifikasi harus Pending, Approved, atau Rejected',
+            ]);
+        }
+
+        $conditions = ['d.task_id = :task_id'];
+        $params = ['task_id' => $taskId];
+
+        if ($search !== '') {
+            $conditions[] = "LOWER(COALESCE(d.caption, '')) LIKE :q";
+            $params['q'] = '%' . strtolower($search) . '%';
+        }
+
+        if ($status !== '') {
+            $conditions[] = 'd.review_status = :review_status';
+            $params['review_status'] = $status;
+        }
+
+        if ($incidentRaw !== '') {
+            $lowerInc = strtolower($incidentRaw);
+            if (in_array($lowerInc, ['1', 'true'], true)) {
+                $conditions[] = 'd.is_incident = 1';
+            } elseif (in_array($lowerInc, ['0', 'false'], true)) {
+                $conditions[] = 'd.is_incident = 0';
+            } else {
+                Response::error('Validasi gagal', 422, [
+                    'incident' => 'Filter incident harus 0, 1, true, atau false',
+                ]);
+            }
+        }
+
+        $whereSql = implode(' AND ', $conditions);
+        $sql = "SELECT
+                    d.id,
+                    d.task_id,
+                    t.title AS task_title,
+                    t.category AS task_category,
+                    t.project_id,
+                    p.name AS project_name,
+                    d.uploaded_by,
+                    u1.name AS uploaded_by_name,
+                    d.photo_path,
+                    d.caption,
+                    d.latitude,
+                    d.longitude,
+                    d.captured_at,
+                    d.is_incident,
+                    d.review_status,
+                    d.review_note,
+                    d.reviewed_by,
+                    u2.name AS reviewed_by_name,
+                    d.reviewed_at,
+                    d.created_at
+                FROM Documentations d
+                INNER JOIN ProjectTasks t ON t.id = d.task_id
+                INNER JOIN Projects p ON p.id = t.project_id
+                INNER JOIN Users u1 ON u1.id = d.uploaded_by
+                LEFT JOIN Users u2 ON u2.id = d.reviewed_by
+                WHERE {$whereSql}
+                ORDER BY d.created_at DESC, d.id DESC";
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+
+        $docs = array_map([self::class, 'formatDocRow'], $rows);
+        Response::success($docs, 'Galeri dokumentasi berhasil diambil', 200);
+    }
+
+    public static function update(int $docId): void
+    {
+        $authUser = AuthMiddleware::authenticate();
+        AuthMiddleware::requireRole($authUser, ['CREW']);
+
+        $existing = self::fetchDocById($docId);
+        if ($existing === null) {
+            Response::error('Dokumentasi tidak ditemukan', 404);
+        }
+
+        if ($existing['uploaded_by'] !== $authUser['id']) {
+            Response::error('Anda hanya dapat mengubah dokumentasi milik Anda sendiri', 403);
+        }
+
+        if ($existing['review_status'] === 'Approved') {
+            Response::error('Dokumentasi yang sudah Approved tidak dapat diubah', 403);
+        }
+
+        $input = self::getJsonInput();
+        $caption = isset($input['caption']) && is_string($input['caption']) ? trim($input['caption']) : '';
+        $isIncident = array_key_exists('is_incident', $input)
+            ? (in_array(strtolower(trim((string) $input['is_incident'])), ['1', 'true', 'yes'], true) ? 1 : 0)
+            : ($existing['is_incident'] ? 1 : 0);
+
+        $errors = [];
+        if ($caption === '') {
+            $errors['caption'] = 'Caption / keterangan lapangan wajib diisi';
+        } elseif (mb_strlen($caption) > 500) {
+            $errors['caption'] = 'Caption maksimal 500 karakter';
+        }
+
+        if (!empty($errors)) {
+            Response::error('Validasi gagal', 422, $errors);
+        }
+
+        $pdo = getDbConnection();
+
+        // Perubahan caption pada dokumentasi Rejected otomatis mengembalikan status ke Pending (REQ-DOC-08 & REQ-DB-03)
+        if ($existing['review_status'] === 'Rejected') {
+            $stmt = $pdo->prepare(
+                "UPDATE Documentations
+                 SET caption = :caption,
+                     is_incident = :is_incident,
+                     review_status = 'Pending',
+                     reviewed_by = NULL,
+                     reviewed_at = NULL
+                 WHERE id = :id"
+            );
+        } else {
+            $stmt = $pdo->prepare(
+                'UPDATE Documentations
+                 SET caption = :caption,
+                     is_incident = :is_incident
+                 WHERE id = :id'
+            );
+        }
+
+        $stmt->execute([
+            'caption' => $caption,
+            'is_incident' => $isIncident,
+            'id' => $docId,
+        ]);
+
+        $updated = self::fetchDocById($docId);
+        Response::success($updated, 'Caption dokumentasi berhasil diperbarui', 200);
+    }
+
+    public static function destroy(int $docId): void
+    {
+        $authUser = AuthMiddleware::authenticate();
+        AuthMiddleware::requireRole($authUser, ['CREW']);
+
+        $existing = self::fetchDocById($docId);
+        if ($existing === null) {
+            Response::error('Dokumentasi tidak ditemukan', 404);
+        }
+
+        if ($existing['uploaded_by'] !== $authUser['id']) {
+            Response::error('Anda hanya dapat menghapus dokumentasi milik Anda sendiri', 403);
+        }
+
+        if ($existing['review_status'] === 'Approved') {
+            Response::error('Dokumentasi yang sudah Approved tidak dapat dihapus', 403);
+        }
+
+        $pdo = getDbConnection();
+        $stmt = $pdo->prepare('DELETE FROM Documentations WHERE id = :id');
+        $stmt->execute(['id' => $docId]);
+
+        ProgressService::deletePhysicalUploadFiles([$existing['photo_path']]);
+
+        Response::success(null, 'Dokumentasi berhasil dihapus', 200);
+    }
 }
