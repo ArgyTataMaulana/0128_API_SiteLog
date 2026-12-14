@@ -23,8 +23,17 @@ Backend REST API untuk aplikasi Android **SiteLog** (Manajemen Progres dan Dokum
 
 ## Progress Mingguan (Pertemuan 9 - 16)
 
-### Pertemuan 9 - 12 (Perancangan & SRS)
-- Analisis kebutuhan sistem SiteLog, perancangan ERD dan skema fisik 4 tabel MySQL InnoDB (`Users`, `Projects`, `ProjectTasks`, `Documentations`), spesifikasi 20 endpoint REST API, aturan bisnis (`BR-1` s.d. `BR-5`), serta rancangan autentikasi JWT + RBAC pada dokumen SRS.
+### Pertemuan 9
+- Penentuan tema proyek akhir SiteLog, ruang lingkup sistem, pembagian 2 peran (`SUPERVISOR` dan `CREW`), serta perumusan 5 aturan bisnis utama (`BR-1` s.d. `BR-5`) dan kebutuhan 4 entitas data tanpa Room.
+
+### Pertemuan 10
+- Perancangan spesifikasi 20 endpoint REST API (`/api/auth`, `/projects`, `/tasks`, `/crew`, `/documentations`, `/uploads`, `/report`), struktur respons JSON seragam, serta kebijakan keamanan JWT 15 menit + Refresh Token 7 hari (single-session) dan RBAC 403.
+
+### Pertemuan 11
+- Penyelarasan alur backend terhadap 39 Use Case (`UC-01` s.d. `UC-39`) dan 32 Activity Diagram (`AD-01` s.d. `AD-32`), termasuk validasi file upload (JPEG/PNG maks 5 MB HTTP 413) dan kalkulasi progres otomatis (`BR-3` dan `BR-4`).
+
+### Pertemuan 12
+- Revisi dan finalisasi kamus data MySQL InnoDB (`Users`, `Projects`, `ProjectTasks`, `Documentations`), ERD Konseptual (Notasi Chen), Diagram Relasi Antar Tabel beserta aturan `ON DELETE CASCADE/SET NULL/RESTRICT`, dan skenario seeding awal pada dokumen SRS.
 
 ### Pertemuan 13 (14 Desember 2026)
 - **Setup Kerangka API & Konfigurasi** (`09127d9`, `5e11944`): Inisialisasi struktur backend PHP, konfigurasi `composer.json` (`firebase/php-jwt`), loader `.env`, helper respons JSON seragam (`Response.php`), endpoint `/api/health`, serta `.gitignore` untuk repo API.
