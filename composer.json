@@ -1,0 +1,14 @@
+{
+  "name": "sitelog/backend",
+  "description": "REST API Backend PHP untuk aplikasi SiteLog v1.0",
+  "type": "project",
+  "require": {
+    "php": ">=8.0",
+    "firebase/php-jwt": "^6.10"
+  },
+  "autoload": {
+    "psr-4": {
+      "SiteLog\\": "src/"
+    }
+  }
+}
