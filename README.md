@@ -18,7 +18,7 @@ Backend REST API untuk aplikasi Android **SiteLog** (Manajemen Progres dan Dokum
 | Gate 0 | Kerangka REST API PHP, konfigurasi `.env`, `firebase/php-jwt`, dan `/api/health` | Selesai |
 | Gate 1 | Skema database MySQL (`database/schema.sql`), seeding (`database/seed.sql`), dan koneksi PDO | Selesai |
 | Gate 2 | Autentikasi (JWT, Refresh Token, single-session) dan middleware RBAC | Selesai |
-| Gate 3 | CRUDS Proyek, Task/WBS, Crew/PIC, dan kalkulasi progres otomatis | Belum |
+| Gate 3 | CRUDS Proyek, Task/WBS, Crew/PIC, dan kalkulasi progres otomatis | Selesai |
 | Gate 4 | CRUDS Dokumentasi foto (multipart/UUID), Verifikasi mutu, dan Rekap laporan | Belum |
 
 ## Progress Mingguan (Weekly Progress)
@@ -27,6 +27,7 @@ Backend REST API untuk aplikasi Android **SiteLog** (Manajemen Progres dan Dokum
 - **Setup Kerangka API & Konfigurasi** (`09127d9`, `5e11944`): Inisialisasi struktur backend PHP, konfigurasi `composer.json` (`firebase/php-jwt`), loader `.env`, helper respons JSON seragam (`Response.php`), endpoint `/api/health`, serta `.gitignore` untuk repo API.
 - **Skema Database MySQL & Seeding** (`84e7937`, `8996923`, `a5c2795`): Pembuatan 4 tabel relasional InnoDB (`Users`, `Projects`, `ProjectTasks`, `Documentations`), skrip seeding akun uji (1 Supervisor, 3 Crew, 1 proyek contoh, 3 task lintas kategori), serta koneksi PDO MySQL yang dicek langsung pada `/api/health`.
 - **Autentikasi JWT & Middleware RBAC** (`f52ed3d`, `68c1ad2`, `786b5a7`, `5e2fd12`): Implementasi `JwtHelper` (Access Token 15 menit dan Refresh Token 7 hari), `AuthMiddleware` (verifikasi Bearer 401 dan penegakan peran 403), serta 4 endpoint AUTH (`/api/auth/register`, `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout`) dengan bcrypt dan aturan single-session.
+- **Backend CRUDS Proyek, WBS, Crew & PIC** (`f9610c9`, `e18a448`, `f1275e7`, `c68cc8a`, `91a8922`): Implementasi `ProgressService` (`BR-3` dan `BR-4`), `ProjectController` (CRUDS proyek, filter peran Crew, validasi tanggal, `total_tasks_count`/`completed_tasks_count`, cascade delete), `TaskController` (CRUDS WBS, filter kategori, status `Pending`/`In Progress` Crew), dan `CrewController` (daftar Crew + `active_task_count`, ubah spesialisasi, penugasan/pencopotan PIC).
 
 ## Cara Menjalankan Lokal (XAMPP)
 
@@ -63,3 +64,10 @@ Backend REST API untuk aplikasi Android **SiteLog** (Manajemen Progres dan Dokum
 - `POST /api/auth/login`: login dengan Access Token JWT (15 menit), Refresh Token (7 hari), dan single-session.
 - `POST /api/auth/refresh`: pembaruan Access Token dan rotasi Refresh Token.
 - `POST /api/auth/logout`: pencabutan sesi (mengosongkan `Users.refresh_token`).
+- `GET /api/projects?search=`, `GET /api/projects/{id}`: daftar, pencarian, dan detail proyek (otomatis difilter sesuai peran).
+- `POST /api/projects`, `PUT /api/projects/{id}`, `DELETE /api/projects/{id}`: tambah, ubah, dan hapus proyek secara cascade (khusus Supervisor).
+- `GET /api/projects/{id}/tasks?search=&category=`: daftar, pencarian, dan filter kategori task per proyek.
+- `POST /api/projects/{id}/tasks`, `DELETE /api/tasks/{id}`: tambah dan hapus task dengan hitung ulang progres proyek (khusus Supervisor).
+- `PUT /api/tasks/{id}`: ubah detail task (Supervisor, tanpa status `Completed` manual) atau ubah status `Pending`/`In Progress` task sendiri (Crew).
+- `GET /api/crew?search=`, `PUT /api/crew/{id}`: daftar dan pencarian Crew beserta jumlah task aktif serta ubah spesialisasi (khusus Supervisor).
+- `PUT /api/tasks/{id}/assignee`, `DELETE /api/tasks/{id}/assignee`: tetapkan, ganti, dan copot PIC Crew pada task (khusus Supervisor).
