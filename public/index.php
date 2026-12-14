@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 require_once dirname(__DIR__) . '/config/env.php';
+require_once dirname(__DIR__) . '/config/database.php';
 
 use SiteLog\Helpers\Response;
 
@@ -25,12 +26,19 @@ if ($path === '') {
 }
 
 if ($method === 'GET' && $path === '/api/health') {
-    Response::success([
-        'service' => 'SiteLog REST API',
-        'version' => '1.0',
-        'php_version' => PHP_VERSION,
-        'timezone' => date_default_timezone_get(),
-    ], 'SiteLog API aktif', 200);
+    try {
+        $pdo = getDbConnection();
+        $pdo->query('SELECT 1')->fetchColumn();
+        Response::success([
+            'service' => 'SiteLog REST API',
+            'version' => '1.0',
+            'php_version' => PHP_VERSION,
+            'timezone' => date_default_timezone_get(),
+            'database' => 'connected',
+        ], 'SiteLog API aktif', 200);
+    } catch (Throwable $e) {
+        Response::error('Koneksi database gagal', 500);
+    }
 }
 
 Response::error('Endpoint tidak ditemukan', 404);
