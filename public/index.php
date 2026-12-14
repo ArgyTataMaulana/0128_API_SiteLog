@@ -6,6 +6,7 @@ require_once dirname(__DIR__) . '/vendor/autoload.php';
 require_once dirname(__DIR__) . '/config/env.php';
 require_once dirname(__DIR__) . '/config/database.php';
 
+use SiteLog\Controllers\AuthController;
 use SiteLog\Helpers\Response;
 
 header('Access-Control-Allow-Origin: *');
@@ -39,6 +40,15 @@ if ($method === 'GET' && $path === '/api/health') {
     } catch (Throwable $e) {
         Response::error('Koneksi database gagal', 500);
     }
+}
+
+// Modul 1: Autentikasi (AUTH)
+if ($method === 'POST' && $path === '/api/auth/register') {
+    AuthController::register();
+}
+
+if ($method === 'POST' && $path === '/api/auth/login') {
+    AuthController::login();
 }
 
 Response::error('Endpoint tidak ditemukan', 404);
