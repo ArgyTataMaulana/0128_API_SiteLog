@@ -1,0 +1,65 @@
+# 0128_API_SiteLog
+
+Backend REST API untuk aplikasi Android **SiteLog** (Manajemen Progres dan Dokumentasi Lapangan Proyek Konstruksi), Project Akhir mata kuliah Pengembangan Aplikasi Mobile (PAM) 2026, Program Studi Teknologi Informasi, Universitas Muhammadiyah Yogyakarta.
+
+- **Mobile Repository:** [0128_SiteLog](https://github.com/ArgyTataMaulana/0128_SiteLog)
+
+## Tech Stack
+
+- **Bahasa & Runtime:** PHP 8.0+ (kompatibel PHP 8.2+)
+- **Database:** MySQL / MariaDB (InnoDB, `utf8mb4`) dengan 4 tabel utama: `Users`, `Projects`, `ProjectTasks`, dan `Documentations`
+- **Akses Data:** PDO MySQL (*prepared statements*)
+- **Keamanan & Autentikasi:** `password_hash` (bcrypt), JWT (`firebase/php-jwt`) untuk Access Token (15 menit) dan Refresh Token (7 hari ter-hash), serta RBAC (`SUPERVISOR` dan `CREW`)
+
+## Status Pengerjaan Backend
+
+| Tahap | Modul / Pekerjaan | Status |
+|---|---|---|
+| Gate 0 | Kerangka REST API PHP, konfigurasi `.env`, `firebase/php-jwt`, dan `/api/health` | Selesai |
+| Gate 1 | Skema database MySQL (`database/schema.sql`), seeding (`database/seed.sql`), dan koneksi PDO | Selesai |
+| Gate 2 | Autentikasi (JWT, Refresh Token, single-session) dan middleware RBAC | Selesai |
+| Gate 3 | CRUDS Proyek, Task/WBS, Crew/PIC, dan kalkulasi progres otomatis | Belum |
+| Gate 4 | CRUDS Dokumentasi foto (multipart/UUID), Verifikasi mutu, dan Rekap laporan | Belum |
+
+## Progress Mingguan (Weekly Progress)
+
+### Minggu 1 (14 Desember 2026)
+- **Setup Kerangka API & Konfigurasi** (`09127d9`, `5e11944`): Inisialisasi struktur backend PHP, konfigurasi `composer.json` (`firebase/php-jwt`), loader `.env`, helper respons JSON seragam (`Response.php`), endpoint `/api/health`, serta `.gitignore` untuk repo API.
+- **Skema Database MySQL & Seeding** (`84e7937`, `8996923`, `a5c2795`): Pembuatan 4 tabel relasional InnoDB (`Users`, `Projects`, `ProjectTasks`, `Documentations`), skrip seeding akun uji (1 Supervisor, 3 Crew, 1 proyek contoh, 3 task lintas kategori), serta koneksi PDO MySQL yang dicek langsung pada `/api/health`.
+- **Autentikasi JWT & Middleware RBAC** (`f52ed3d`, `68c1ad2`, `786b5a7`, `5e2fd12`): Implementasi `JwtHelper` (Access Token 15 menit dan Refresh Token 7 hari), `AuthMiddleware` (verifikasi Bearer 401 dan penegakan peran 403), serta 4 endpoint AUTH (`/api/auth/register`, `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout`) dengan bcrypt dan aturan single-session.
+
+## Cara Menjalankan Lokal (XAMPP)
+
+1. Jalankan layanan **MySQL** di XAMPP Control Panel.
+2. Import skema database dan data awal dari root folder repo ini (atau lewat menu Import di `http://localhost/phpmyadmin`):
+   ```powershell
+   Get-Content -Raw -Encoding UTF8 "database\schema.sql" | & "C:\xampp\mysql\bin\mysql.exe" -u root --default-character-set=utf8mb4
+   Get-Content -Raw -Encoding UTF8 "database\seed.sql" | & "C:\xampp\mysql\bin\mysql.exe" -u root --default-character-set=utf8mb4
+   ```
+3. Salin `.env.example` menjadi `.env`, lalu isi kredensial MySQL dan `JWT_SECRET`.
+4. Pasang dependensi Composer (`firebase/php-jwt`):
+   ```powershell
+   composer install
+   ```
+5. Jalankan PHP Built-in Server:
+   ```powershell
+   C:\xampp\php\php.exe -S 0.0.0.0:8000 -t public
+   ```
+6. Verifikasi server dan database melalui `http://127.0.0.1:8000/api/health`.
+
+## Akun Uji Coba (Seeding)
+
+| Peran | Nama | Email | Password | Spesialisasi |
+|---|---|---|---|---|
+| SUPERVISOR | Budi Santoso | `supervisor@sitelog.id` | `Supervisor123!` | Struktur Fisik |
+| CREW | Andi Pratama | `andi.crew@sitelog.id` | `Crew123!` | Struktur Fisik |
+| CREW | Rina Kusuma | `rina.k3@sitelog.id` | `Crew123!` | K3 Safety |
+| CREW | Dedi Wijaya | `dedi.logistik@sitelog.id` | `Crew123!` | Umum/Logistik |
+
+## Endpoint Tersedia
+
+- `GET /api/health`: pengecekan status server PHP dan koneksi MySQL.
+- `POST /api/auth/register`: registrasi akun baru (otomatis peran `CREW`, validasi input 422, password bcrypt).
+- `POST /api/auth/login`: login dengan Access Token JWT (15 menit), Refresh Token (7 hari), dan single-session.
+- `POST /api/auth/refresh`: pembaruan Access Token dan rotasi Refresh Token.
+- `POST /api/auth/logout`: pencabutan sesi (mengosongkan `Users.refresh_token`).
