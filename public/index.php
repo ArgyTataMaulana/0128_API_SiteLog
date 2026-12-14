@@ -8,8 +8,10 @@ require_once dirname(__DIR__) . '/config/database.php';
 
 use SiteLog\Controllers\AuthController;
 use SiteLog\Controllers\CrewController;
+use SiteLog\Controllers\DocumentationController;
 use SiteLog\Controllers\ProjectController;
 use SiteLog\Controllers\TaskController;
+use SiteLog\Controllers\VerificationController;
 use SiteLog\Helpers\Response;
 
 header('Access-Control-Allow-Origin: *');
@@ -118,6 +120,50 @@ try {
         if ($method === 'DELETE') {
             CrewController::unassignPic($taskId);
         }
+    }
+
+    // Modul 5: Dokumentasi Foto dan Bukti Kerja Lapangan (DOC - CRUDS 4)
+    if (preg_match('#^/api/tasks/(\d+)/documentations$#', $path, $matches) === 1) {
+        $taskId = (int) $matches[1];
+        if ($method === 'GET') {
+            DocumentationController::indexByTask($taskId);
+        }
+        if ($method === 'POST') {
+            DocumentationController::store($taskId);
+        }
+    }
+
+    if (preg_match('#^/api/documentations/(\d+)$#', $path, $matches) === 1) {
+        $docId = (int) $matches[1];
+        if ($method === 'PUT') {
+            DocumentationController::update($docId);
+        }
+        if ($method === 'DELETE') {
+            DocumentationController::destroy($docId);
+        }
+    }
+
+    if ($method === 'GET' && preg_match('#^/api/uploads/([^/]+)$#', $path, $matches) === 1) {
+        DocumentationController::serveUpload(urldecode($matches[1]));
+    }
+
+    // Modul 6: Verifikasi Mutu, Catatan Evaluasi & Rekap Laporan (APR - CRUDS 5)
+    if ($method === 'GET' && $path === '/api/documentations') {
+        VerificationController::index();
+    }
+
+    if (preg_match('#^/api/documentations/(\d+)/review$#', $path, $matches) === 1) {
+        $docId = (int) $matches[1];
+        if ($method === 'PUT') {
+            VerificationController::review($docId);
+        }
+        if ($method === 'DELETE') {
+            VerificationController::deleteReview($docId);
+        }
+    }
+
+    if ($method === 'GET' && preg_match('#^/api/projects/(\d+)/report$#', $path, $matches) === 1) {
+        VerificationController::projectReport((int) $matches[1]);
     }
 
     Response::error('Endpoint tidak ditemukan', 404);

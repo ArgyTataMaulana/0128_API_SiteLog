@@ -192,4 +192,87 @@ class VerificationController
 
         Response::success($updated, 'Catatan evaluasi dihapus dan status dikembalikan ke Pending', 200);
     }
+
+    public static function projectReport(int $projectId): void
+    {
+        $authUser = AuthMiddleware::authenticate();
+        AuthMiddleware::requireRole($authUser, ['SUPERVISOR']);
+
+        $pdo = getDbConnection();
+        $projStmt = $pdo->prepare(
+            "SELECT
+                p.id,
+                p.name,
+                p.client,
+                p.location,
+                p.start_date,
+                p.target_end_date,
+                p.status,
+                p.progress_percent,
+                (SELECT COUNT(*) FROM ProjectTasks t1 WHERE t1.project_id = p.id) AS total_tasks_count,
+                (SELECT COUNT(*) FROM ProjectTasks t2 WHERE t2.project_id = p.id AND t2.status = 'Completed') AS completed_tasks_count
+             FROM Projects p
+             WHERE p.id = :id
+             LIMIT 1"
+        );
+        $projStmt->execute(['id' => $projectId]);
+        $project = $projStmt->fetch();
+
+        if (!$project) {
+            Response::error('Proyek tidak ditemukan', 404);
+        }
+
+        $rowsStmt = $pdo->prepare(
+            "SELECT
+                t.id AS task_id,
+                t.title AS task_title,
+                t.category,
+                t.status AS task_status,
+                u.name AS pic_name,
+                COALESCE(SUM(CASE WHEN d.review_status = 'Pending' THEN 1 ELSE 0 END), 0) AS pending_count,
+                COALESCE(SUM(CASE WHEN d.review_status = 'Approved' THEN 1 ELSE 0 END), 0) AS approved_count,
+                COALESCE(SUM(CASE WHEN d.review_status = 'Rejected' THEN 1 ELSE 0 END), 0) AS rejected_count
+             FROM ProjectTasks t
+             LEFT JOIN Users u ON u.id = t.assignee_id
+             LEFT JOIN Documentations d ON d.task_id = t.id
+             WHERE t.project_id = :project_id
+             GROUP BY t.id, t.title, t.category, t.status, u.name
+             ORDER BY t.id ASC"
+        );
+        $rowsStmt->execute(['project_id' => $projectId]);
+        $taskRows = $rowsStmt->fetchAll();
+
+        $projectName = (string) $project['name'];
+        $reportRows = [];
+        foreach ($taskRows as $r) {
+            $reportRows[] = [
+                'project_name' => $projectName,
+                'task_id' => (int) $r['task_id'],
+                'task_title' => (string) $r['task_title'],
+                'category' => (string) $r['category'],
+                'task_status' => (string) $r['task_status'],
+                'pic_name' => $r['pic_name'] !== null ? (string) $r['pic_name'] : '-',
+                'pending_count' => (int) $r['pending_count'],
+                'approved_count' => (int) $r['approved_count'],
+                'rejected_count' => (int) $r['rejected_count'],
+            ];
+        }
+
+        Response::success([
+            'project' => [
+                'id' => (int) $project['id'],
+                'name' => $projectName,
+                'client' => $project['client'] !== null ? (string) $project['client'] : null,
+                'location' => $project['location'] !== null ? (string) $project['location'] : null,
+                'start_date' => (string) $project['start_date'],
+                'target_end_date' => (string) $project['target_end_date'],
+                'status' => (string) $project['status'],
+                'progress_percent' => (float) $project['progress_percent'],
+                'total_tasks_count' => (int) $project['total_tasks_count'],
+                'completed_tasks_count' => (int) $project['completed_tasks_count'],
+                'generated_at' => date('Y-m-d H:i:s'),
+            ],
+            'rows' => $reportRows,
+        ], 'Rekap laporan proyek berhasil diambil', 200);
+    }
 }
