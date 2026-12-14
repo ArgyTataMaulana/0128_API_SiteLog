@@ -96,6 +96,19 @@ class TaskController
             Response::error('Proyek tidak ditemukan', 404);
         }
 
+        if ($authUser['role'] === 'CREW') {
+            $accessStmt = $pdo->prepare(
+                'SELECT COUNT(*) FROM ProjectTasks WHERE project_id = :project_id AND assignee_id = :crew_id'
+            );
+            $accessStmt->execute([
+                'project_id' => $projectId,
+                'crew_id' => $authUser['id'],
+            ]);
+            if ((int) $accessStmt->fetchColumn() === 0) {
+                Response::error('Anda tidak memiliki akses ke proyek ini', 403);
+            }
+        }
+
         $search = trim((string) ($_GET['search'] ?? ''));
         $category = trim((string) ($_GET['category'] ?? ''));
 
@@ -160,6 +173,19 @@ class TaskController
         $projectCheck->execute(['id' => $projectId]);
         if (!$projectCheck->fetch()) {
             Response::error('Proyek tidak ditemukan', 404);
+        }
+
+        if ($authUser['role'] === 'CREW') {
+            $accessStmt = $pdo->prepare(
+                'SELECT COUNT(*) FROM ProjectTasks WHERE project_id = :project_id AND assignee_id = :crew_id'
+            );
+            $accessStmt->execute([
+                'project_id' => $projectId,
+                'crew_id' => $authUser['id'],
+            ]);
+            if ((int) $accessStmt->fetchColumn() === 0) {
+                Response::error('Anda tidak memiliki akses ke proyek ini', 403);
+            }
         }
 
         $input = self::getJsonInput();
@@ -291,6 +317,13 @@ class TaskController
         $status = array_key_exists('status', $input) && is_string($input['status']) && trim($input['status']) !== ''
             ? trim($input['status'])
             : $existing['status'];
+        $hasAssigneeKey = array_key_exists('assignee_id', $input);
+        $assigneeId = $existing['assignee_id'];
+        if ($hasAssigneeKey) {
+            $assigneeId = ($input['assignee_id'] !== null && $input['assignee_id'] !== '')
+                ? (int) $input['assignee_id']
+                : null;
+        }
 
         $errors = [];
 
@@ -306,6 +339,19 @@ class TaskController
 
         if ($dueDate !== null && !self::isValidDate($dueDate)) {
             $errors['due_date'] = 'Format tenggat harus YYYY-MM-DD';
+        }
+
+        if ($hasAssigneeKey && $assigneeId !== null) {
+            if ($assigneeId <= 0) {
+                $errors['assignee_id'] = 'PIC tidak valid';
+            } else {
+                $crewStmt = $pdo->prepare('SELECT id, role FROM Users WHERE id = :id LIMIT 1');
+                $crewStmt->execute(['id' => $assigneeId]);
+                $crew = $crewStmt->fetch();
+                if (!$crew || $crew['role'] !== 'CREW') {
+                    $errors['assignee_id'] = 'PIC harus merupakan akun berperan Crew';
+                }
+            }
         }
 
         if ($status !== $existing['status']) {
@@ -328,7 +374,8 @@ class TaskController
                  description = :description,
                  category = :category,
                  due_date = :due_date,
-                 status = :status
+                 status = :status,
+                 assignee_id = :assignee_id
              WHERE id = :id'
         );
         $stmt->execute([
@@ -337,6 +384,7 @@ class TaskController
             'category' => $category,
             'due_date' => $dueDate,
             'status' => $status,
+            'assignee_id' => $assigneeId,
             'id' => $taskId,
         ]);
 
